@@ -8,6 +8,7 @@ use ParagonIE\Chronicle\{
     Exception\ChainAppendException,
     Exception\ClientNotFound,
     Exception\FilesystemException,
+    Exception\HTTPException,
     Exception\SecurityViolation,
     Exception\TargetNotFound,
     HandlerInterface,
@@ -71,15 +72,14 @@ class Publish implements HandlerInterface
 
         try {
             Chronicle::validateTimestamps($request, 'now');
+        } catch (HTTPException $ex) {
+            // Plain text and JSON without "now" rely on signature uniqueness.
         } catch (SecurityViolation $ex) {
-            // Invalid timestamp. Possibly a replay attack.
             return Chronicle::errorResponse(
                 $response,
                 $ex->getMessage(),
                 $ex->getCode()
             );
-        } catch (\Throwable $ex) {
-            // We aren't concerned with non-security failures here.
         }
 
         // Get the public key and signature; store this information:
@@ -92,11 +92,15 @@ class Publish implements HandlerInterface
         $requestBody = (string) $request->getBody();
         $this->throwIfUnsafe($requestBody);
 
-        $result = Chronicle::extendBlakechain(
-            $requestBody,
-            $signature,
-            $publicKey
-        );
+        try {
+            $result = Chronicle::extendBlakechain(
+                $requestBody,
+                $signature,
+                $publicKey
+            );
+        } catch (SecurityViolation $ex) {
+            return Chronicle::errorResponse($response, $ex->getMessage(), $ex->getCode());
+        }
 
         // If we need to do a cross-sign, do it now:
         (new Scheduled())->doCrossSigns();

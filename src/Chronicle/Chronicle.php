@@ -17,6 +17,7 @@ use ParagonIE\Chronicle\Exception\{
 use ParagonIE\ConstantTime\Base64UrlSafe;
 use ParagonIE\EasyDB\EasyDB;
 use ParagonIE\Sapient\Adapter\Slim;
+use PDOException;
 use ParagonIE\Sapient\CryptographyKeys\{
     SigningPublicKey,
     SigningSecretKey
@@ -153,6 +154,28 @@ class Chronicle
     }
 
     /**
+     * Older entries stored the original Base64 header.
+     * Match complete Base64 groups first, then compare bytes so padding differences don't matter.
+     *
+     * @throws InvalidInstanceException
+     */
+    private static function hasSignature(string $bytes): bool
+    {
+        $prefix = Base64UrlSafe::encode(\substr($bytes, 0, -1));
+        $matches = self::$easyDb->run(
+            'SELECT signature FROM ' . self::getTableName('chain') .
+            " WHERE signature LIKE ? ESCAPE '!'",
+            \str_replace('_', '!_', $prefix) . '%'
+        );
+        foreach ($matches as $row) {
+            if (Base64UrlSafe::decode($row['signature']) === $bytes) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * This extends the Blakechain with an arbitrary message, signature, and
      * public key.
      *
@@ -170,6 +193,7 @@ class Chronicle
         string $signature,
         SigningPublicKey $publicKey
     ): array {
+        $signatureBytes = Base64UrlSafe::decode($signature);
         $db = self::$easyDb;
         if ($db->inTransaction()) {
             $db->commit();
@@ -182,6 +206,11 @@ class Chronicle
              ORDER BY id DESC 
              LIMIT 1'
         );
+
+        if (self::hasSignature($signatureBytes)) {
+            $db->rollBack();
+            throw new SecurityViolation('Signature already published.', 409);
+        }
 
         // Instantiate the Blakechain.
         $blakechain = new Blakechain();
@@ -202,7 +231,7 @@ class Chronicle
         $blakechain->appendData(
             $currentTime .
             $publicKey->getString(true) .
-            Base64UrlSafe::decode($signature) .
+            $signatureBytes .
             $body
         );
 
@@ -214,7 +243,7 @@ class Chronicle
             'hashstate' => $blakechain->getSummaryHashState(),
             'summaryhash' => $blakechain->getSummaryHash(),
             'publickey' => $publicKey->getString(),
-            'signature' => $signature,
+            'signature' => Base64UrlSafe::encode($signatureBytes),
             'created' => $currentTime
         ];
 
@@ -222,7 +251,16 @@ class Chronicle
         self::normalize($db->getDriver(), $fields);
 
         // Insert new row into the database:
-        $db->insert(self::getTableNameUnquoted('chain', true), $fields);
+        try {
+            $db->insert(self::getTableNameUnquoted('chain', true), $fields);
+        } catch (PDOException $ex) {
+            $db->rollBack();
+            // A concurrent publish may have committed since the lookup.
+            if (self::hasSignature($signatureBytes)) {
+                throw new SecurityViolation('Signature already published.', 409);
+            }
+            throw $ex;
+        }
         if (!$db->commit()) {
             $db->rollBack();
             throw new ChainAppendException('Could not commit new hash to database');

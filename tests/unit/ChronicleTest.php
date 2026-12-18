@@ -5,6 +5,7 @@ use ParagonIE\Chronicle\Chronicle;
 use ParagonIE\Chronicle\Exception\SecurityViolation;
 use ParagonIE\Sapient\CryptographyKeys\SigningSecretKey;
 use ParagonIE\Sapient\Sapient;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Slim\Http\Request;
 
@@ -80,6 +81,7 @@ class ChronicleTest extends TestCase
      * @param string $driver
      * @param string $fail_msg
      */
+    #[DataProvider('normalizeTestProvider')]
     public function testNormalize($expected, $actual, $driver, $fail_msg = '')
     {
         $normal = $actual;
@@ -90,7 +92,7 @@ class ChronicleTest extends TestCase
     /**
      * @return array
      */
-    public function normalizeTestProvider()
+    public static function normalizeTestProvider()
     {
         $tests = [];
         $tests[] = [
