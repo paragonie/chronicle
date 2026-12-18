@@ -18,6 +18,17 @@ jobs:
       matrix:
         php: ['8.2', '8.3', '8.4', '8.5', '8.6']
 
+    services:
+      memcached:
+        image: memcached:1.6-alpine
+        ports:
+          - '127.0.0.1:11211:11211'
+        options: >-
+          --health-cmd "printf 'version\r\nquit\r\n' | nc 127.0.0.1 11211 | grep -q '^VERSION'"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 10
+
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -27,7 +38,7 @@ jobs:
         uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: ${{ matrix.php }}
-          extensions: mbstring, intl, sodium, pdo_sqlite, sqlite3
+          extensions: mbstring, intl, sodium, pdo_sqlite, sqlite3, memcached
           coverage: none
           tools: composer:v2
         env:
@@ -42,7 +53,9 @@ jobs:
           php bin/make-tables.php
 
       - name: PHPUnit tests
-        run: vendor/bin/phpunit --display-deprecations
+        run: |
+          php --ri memcached
+          vendor/bin/phpunit --display-deprecations
 
       - name: Static analysis
         run: vendor/bin/psalm
