@@ -56,7 +56,11 @@ $url = $getopt->getOption('url');
 $publicKey = $getopt->getOption('publickey');
 /** @var string|null $comment */
 $comment = $getopt->getOption('comment');
-$sort = (int) ($getopt->getOption('sort') ?? 0);
+$sort = filter_var($getopt->getOption('sort') ?? 0, FILTER_VALIDATE_INT);
+if ($sort === false) {
+    fwrite(STDERR, "--sort must be an integer.\n");
+    exit(1);
+}
 $instance = (string) $getopt->getOption('instance');
 
 try {
@@ -69,7 +73,7 @@ try {
         Chronicle::setTablePrefix($settings['instances'][$instance]);
     }
 } catch (InstanceNotFoundException $ex) {
-    echo $ex->getMessage(), PHP_EOL;
+    fwrite(STDERR, $ex->getMessage() . PHP_EOL);
     exit(1);
 }
 

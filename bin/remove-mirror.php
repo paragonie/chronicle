@@ -44,7 +44,7 @@ $getopt = new Getopt([
 
 $getopt->process();
 
-$mirrorId = (int) $getopt->getOption('mirror-id');
+$mirrorId = filter_var($getopt->getOption('mirror-id'), FILTER_VALIDATE_INT);
 $instance = (string) $getopt->getOption('instance');
 
 try {
@@ -57,14 +57,14 @@ try {
         Chronicle::setTablePrefix($settings['instances'][$instance]);
     }
 } catch (InstanceNotFoundException $ex) {
-    echo $ex->getMessage(), PHP_EOL;
+    fwrite(STDERR, $ex->getMessage() . PHP_EOL);
     exit(1);
 }
 
-if (empty($publicKey)) {
+if ($mirrorId === false || $mirrorId < 1) {
     echo 'Usage:', PHP_EOL, "\t",
     'php remove-mirror.php -m [id]', PHP_EOL, PHP_EOL,
-    'If you need an instance id, use list-mirrors.php first.', PHP_EOL, PHP_EOL;
+    'If you need a mirror ID, use list-mirrors.php first.', PHP_EOL, PHP_EOL;
     exit(1);
 }
 
@@ -78,7 +78,7 @@ if (!$db->exists(
     $mirrorId
 )) {
     $db->rollBack();
-    echo 'Instance ' . $mirrorId . ' not found.', PHP_EOL;
+    echo 'Mirror ' . $mirrorId . ' not found.', PHP_EOL;
     exit(1);
 }
 

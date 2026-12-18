@@ -24,7 +24,7 @@ use Slim\Http\Request;
  * Class Revoke
  * @package ParagonIE\Chronicle\Handlers
  */
-class Revoke implements HandlerInterface
+final class Revoke implements HandlerInterface
 {
     /**
      * The handler gets invoked by the router. This accepts a Request
@@ -44,6 +44,7 @@ class Revoke implements HandlerInterface
      * @throws TargetNotFound
      * @throws \SodiumException
      */
+    #[\Override]
     public function __invoke(
         RequestInterface $request,
         ResponseInterface $response,
@@ -144,7 +145,7 @@ class Revoke implements HandlerInterface
             }
 
             $settings = Chronicle::getSettings();
-            if (!empty($settings['publish-revoked-clients'])) {
+            if ($settings['publish-revoked-clients'] ?? false) {
                 $serverKey = Chronicle::getSigningKey();
                 $message = \json_encode(
                     [

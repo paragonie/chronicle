@@ -6,7 +6,7 @@ namespace ParagonIE\Chronicle\Exception;
  * Class ReplicationSourceNotFound
  * @package ParagonIE\Chronicle\Exception
  */
-class ReplicationSourceNotFound extends BaseException
+final class ReplicationSourceNotFound extends BaseException
 {
 
 }

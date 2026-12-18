@@ -6,7 +6,7 @@ namespace ParagonIE\Chronicle\Exception;
  * Class ChainAppendException
  * @package ParagonIE\Chronicle\Exception
  */
-class ChainAppendException extends BaseException
+final class ChainAppendException extends BaseException
 {
 
 }

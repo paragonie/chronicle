@@ -23,7 +23,7 @@ use ParagonIE\Sapient\Sapient;
  *
  * @package ParagonIE\Chronicle\Process
  */
-class Replicate
+final class Replicate
 {
     /** @var Client */
     protected $guzzle;
@@ -33,9 +33,6 @@ class Replicate
 
     /** @var string */
     protected $name;
-
-    /** @var \DateTime */
-    protected $now;
 
     /** @var SigningPublicKey */
     protected $publicKey;
@@ -66,7 +63,6 @@ class Replicate
         $this->url = $url;
         $this->publicKey = $publicKey;
 
-        $this->now = new \DateTime();
         $this->guzzle = new Client();
         $this->sapient = new Sapient(new Guzzle($this->guzzle));
     }
@@ -117,7 +113,9 @@ class Replicate
             $response = $this->getUpstream($this->getLatestSummaryHash());
             /** @var array<string, string> $row */
             foreach ($response['results'] as $row) {
-                $this->appendToChain($row);
+                if (!$this->appendToChain($row)) {
+                    throw new \RuntimeException('Failed to commit replica entry for ' . $this->name);
+                }
             }
             if (empty($response['paginated'])) {
                 return;

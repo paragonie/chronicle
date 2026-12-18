@@ -55,7 +55,7 @@ try {
         Chronicle::setTablePrefix($settings['instances'][$instance]);
     }
 } catch (InstanceNotFoundException $ex) {
-    echo $ex->getMessage(), PHP_EOL;
+    fwrite(STDERR, $ex->getMessage() . PHP_EOL);
     exit(1);
 }
 
@@ -65,7 +65,7 @@ $db->beginTransaction();
 /** @var array<array<string, string|int|bool>> $mirrors */
 $mirrors = $db->run(
     "SELECT * FROM " .
-        Chronicle::getTableNameUnquoted('clients', $isSQLite) .
+        Chronicle::getTableNameUnquoted('mirrors', $isSQLite) .
     " ORDER BY sortpriority ASC"
 );
 

@@ -1,8 +1,7 @@
 # How to Install Chronicle
 
-More in-depth guides:
-
-* [Installing Chronicle on Ubuntu 16.04](install-guides/ubuntu-16-04.md)
+Use the latest patch release of PHP 8.2 or newer.
+Composer checks your PHP version against `roave/security-advisories` during installation.
 
 General process:
 

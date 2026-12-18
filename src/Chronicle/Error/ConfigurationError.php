@@ -6,7 +6,7 @@ namespace ParagonIE\Chronicle\Error;
  * Class ConfigurationError
  * @package ParagonIE\Chronicle\Exception
  */
-class ConfigurationError extends \Error
+final class ConfigurationError extends \Error
 {
 
 }

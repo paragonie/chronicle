@@ -20,7 +20,7 @@ use Psr\Http\Message\{
  * Class Replica
  * @package ParagonIE\Chronicle\Handlers
  */
-class Replica implements HandlerInterface
+final class Replica implements HandlerInterface
 {
     use Pagination;
     const NOTICE = 'This is replicated data from another Chronicle.';
@@ -53,6 +53,7 @@ class Replica implements HandlerInterface
      * @throws FilesystemException
      * @throws \Psr\Cache\InvalidArgumentException
      */
+    #[\Override]
     public function __invoke(
         RequestInterface $request,
         ResponseInterface $response,
@@ -168,8 +169,9 @@ class Replica implements HandlerInterface
     }
 
     /**
-     * Gets the entire Blakechain.
+     * Gets the entire Blakechain using the original response format.
      *
+     * @api
      * @return ResponseInterface
      *
      * @throws \Exception

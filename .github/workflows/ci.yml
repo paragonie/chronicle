@@ -2,76 +2,60 @@ name: CI
 
 on: [push]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  moderate:
-    name: PHP ${{ matrix.php-versions }} Test on ${{ matrix.operating-system }}
-    runs-on: ${{ matrix.operating-system }}
+  test:
+    name: PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
-        operating-system: ['ubuntu-latest']
-        php-versions: ['7.1', '7.2', '7.3']
-        phpunit-versions: ['latest']
+        php: ['8.2', '8.3', '8.4', '8.5', '8.6']
+
+    services:
+      memcached:
+        image: memcached:1.6-alpine
+        ports:
+          - '127.0.0.1:11211:11211'
+        options: >-
+          --health-cmd "printf 'version\r\nquit\r\n' | nc 127.0.0.1 11211 | grep -q '^VERSION'"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 10
+
     steps:
-      - name: Checkout
-        uses: actions/checkout@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
-          php-version: ${{ matrix.php-versions }}
-          extensions: mbstring, intl, sodium, sqlite
-          ini-values: post_max_size=256M, max_execution_time=180
-          tools: psalm, phpunit:${{ matrix.phpunit-versions }}
-
-      - name: Fix permissions
-        run: sudo chmod -R 0777 .
+          php-version: ${{ matrix.php }}
+          extensions: mbstring, intl, sodium, pdo_sqlite, sqlite3, memcached
+          coverage: none
+          tools: composer:v2
+        env:
+          update: true
 
       - name: Install dependencies
-        run: composer install
+        run: composer install --prefer-dist --no-interaction --no-progress
 
-      - name: Setup (keygen, etc.)
-        run: php bin/install.php; php bin/make-tables.php
-
-      - name: PHPUnit tests
-        uses: php-actions/phpunit@v2
-        timeout-minutes: 30
-        with:
-          memory_limit: 256M
-
-  modern:
-    name: PHP ${{ matrix.php-versions }} Test on ${{ matrix.operating-system }}
-    runs-on: ${{ matrix.operating-system }}
-    strategy:
-      matrix:
-        operating-system: ['ubuntu-latest']
-        php-versions: ['7.4', '8.0', '8.1']
-        phpunit-versions: ['latest']
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v2
-
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: ${{ matrix.php-versions }}
-          extensions: mbstring, intl, sodium, sqlite
-          ini-values: post_max_size=256M, max_execution_time=180
-          tools: psalm, phpunit:${{ matrix.phpunit-versions }}
-
-      - name: Fix permissions
-        run: sudo chmod -R 0777 .
-
-      - name: Install dependencies
-        run: composer install
-
-      - name: Setup (keygen, etc.)
-        run: php bin/install.php; php bin/make-tables.php
+      - name: Initialize Chronicle
+        run: |
+          php bin/install.php
+          php bin/make-tables.php
 
       - name: PHPUnit tests
-        uses: php-actions/phpunit@v2
-        timeout-minutes: 30
-        with:
-          memory_limit: 256M
+        run: |
+          php --ri memcached
+          vendor/bin/phpunit --display-deprecations
 
-      - name: Static Analysis
+      - name: Static analysis
         run: vendor/bin/psalm

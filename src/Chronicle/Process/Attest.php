@@ -18,7 +18,7 @@ use ParagonIE\ConstantTime\Base64UrlSafe;
  *
  * @package ParagonIE\Chronicle\Process
  */
-class Attest
+final class Attest
 {
     /** @var array<string, string> */
     protected $settings;
@@ -92,7 +92,8 @@ class Attest
     }
 
     /**
-     * @return array
+     * @api
+     * @return array The entry appended to the local chain.
      *
      * @throws ChainAppendException
      * @throws FilesystemException

@@ -27,7 +27,7 @@ $settings = [
     'logger' => [
         'name' => 'paragonie-chronicle',
         'path' => CHRONICLE_APP_ROOT . '/logs/app.log',
-        'level' => \Monolog\Logger::DEBUG,
+        'level' => \Monolog\Level::Debug->value,
     ],
 ];
 

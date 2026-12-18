@@ -25,7 +25,7 @@ if (!\is_readable($root . '/local/settings.json')) {
     exit(1);
 }
 
-/** @var array<string, string> $settings */
+/** @var array{database: array, instances: array<string, string>} $settings */
 $settings = \json_decode(
     (string) \file_get_contents($root . '/local/settings.json'),
     true
@@ -66,14 +66,14 @@ try {
         Chronicle::setTablePrefix($settings['instances'][$instance]);
     }
 } catch (InstanceNotFoundException $ex) {
-    echo $ex->getMessage(), PHP_EOL;
+    fwrite(STDERR, $ex->getMessage() . PHP_EOL);
     exit(1);
 }
 
 if (!isset($id, $publicKey)) {
     echo "Not enough data. Please specify:\n",
     "\t--id\n",
-    "\t--publickey\n",
+    "\t--publickey\n";
     exit(1);
 }
 

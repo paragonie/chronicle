@@ -78,7 +78,7 @@ try {
         Chronicle::setTablePrefix($settings['instances'][$instance]);
     }
 } catch (InstanceNotFoundException $ex) {
-    echo $ex->getMessage(), PHP_EOL;
+    fwrite(STDERR, $ex->getMessage() . PHP_EOL);
     exit(1);
 }
 
@@ -96,15 +96,15 @@ try {
     );
 } catch (\Throwable $ex) {
     if ($json) {
-        echo json_encode([
+        fwrite(STDOUT, json_encode([
             'status' => false,
             'message' => $ex->getMessage(),
             'data' => [
                 'trace' => $ex->getTrace()
             ]
-        ]), PHP_EOL;
+        ], JSON_THROW_ON_ERROR) . PHP_EOL);
     } else {
-        echo $ex->getMessage(), PHP_EOL;
+        fwrite(STDERR, $ex->getMessage() . PHP_EOL);
     }
     exit(1);
 }

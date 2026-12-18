@@ -5,9 +5,12 @@ use ParagonIE\Chronicle\Chronicle;
 use ParagonIE\Chronicle\Exception\SecurityViolation;
 use ParagonIE\Sapient\CryptographyKeys\SigningSecretKey;
 use ParagonIE\Sapient\Sapient;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Slim\Http\Request;
 
+#[CoversClass(Chronicle::class)]
 class ChronicleTest extends TestCase
 {
     /** @var SigningSecretKey */
@@ -30,7 +33,6 @@ class ChronicleTest extends TestCase
     }
 
     /**
-     * @covers Chronicle::errorResponse()
      * @throws \Exception
      */
     public function testErrorResponse()
@@ -60,9 +62,6 @@ class ChronicleTest extends TestCase
         );
     }
 
-    /**
-     * @covers Chronicle::getSapient()
-     */
     public function testSapient()
     {
         $this->assertInstanceOf(
@@ -72,14 +71,12 @@ class ChronicleTest extends TestCase
     }
 
     /**
-     * @covers Chronicle::normalize()
-     * @dataProvider normalizeTestProvider
-     *
      * @param array $expected
      * @param array $actual
      * @param string $driver
      * @param string $fail_msg
      */
+    #[DataProvider('normalizeTestProvider')]
     public function testNormalize($expected, $actual, $driver, $fail_msg = '')
     {
         $normal = $actual;
@@ -90,7 +87,7 @@ class ChronicleTest extends TestCase
     /**
      * @return array
      */
-    public function normalizeTestProvider()
+    public static function normalizeTestProvider()
     {
         $tests = [];
         $tests[] = [
@@ -120,9 +117,6 @@ class ChronicleTest extends TestCase
         return $tests;
     }
 
-    /**
-     * @covers Chronicle::getSigningKey()
-     */
     public function testSigningKey()
     {
         $this->assertInstanceOf(
@@ -131,9 +125,6 @@ class ChronicleTest extends TestCase
         );
     }
 
-    /**
-     * @covers Chronicle::validateTimestamps()
-     */
     public function testValidateTimestamps()
     {
         $now = new \DateTime('NOW');

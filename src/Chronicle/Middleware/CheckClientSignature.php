@@ -68,6 +68,7 @@ class CheckClientSignature implements MiddlewareInterface
      *
      * @throws FilesystemException
      */
+    #[\Override]
     public function __invoke(
         RequestInterface $request,
         ResponseInterface $response,
