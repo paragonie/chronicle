@@ -33,7 +33,7 @@ use Slim\Http\Response;
  * Class Chronicle
  * @package ParagonIE\Chronicle
  */
-class Chronicle
+final class Chronicle
 {
     /** @var ResponseCache|null $cache */
     protected static $cache;
@@ -41,7 +41,7 @@ class Chronicle
     /** @var EasyDB $easyDb */
     protected static $easyDb;
 
-    /** @var array<string, string> $settings */
+    /** @var array<string, mixed> $settings */
     protected static $settings;
 
     /** @var SigningSecretKey $signingKey */
@@ -65,13 +65,14 @@ class Chronicle
     public static function getResponseCache()
     {
         if (empty(self::$cache)) {
-            if (empty(self::$settings['cache'])) {
+            $lifetime = (int) (self::$settings['cache'] ?? 0);
+            if ($lifetime <= 0) {
                 return null;
             }
             if (!ResponseCache::isAvailable()) {
                 return null;
             }
-            self::$cache = new ResponseCache((int) self::$settings['cache']);
+            self::$cache = new ResponseCache($lifetime);
         }
         return self::$cache;
     }
@@ -381,7 +382,7 @@ class Chronicle
     }
 
     /**
-     * @return array<string, string>
+     * @return array<string, mixed>
      */
     public static function getSettings(): array
     {
@@ -453,11 +454,11 @@ class Chronicle
      */
     public static function shouldPaginate(): bool
     {
-        return !empty(self::$settings['paginate-export']);
+        return (int) (self::$settings['paginate-export'] ?? 0) > 0;
     }
 
     /**
-     * @param array<string, string> $settings
+     * @param array<string, mixed> $settings
      * @return void
      */
     public static function storeSettings(array $settings)
@@ -498,7 +499,8 @@ class Chronicle
         RequestInterface $request,
         string $index = 'request-time'
     ): void {
-        if (empty(self::$settings['request-timeout'])) {
+        $timeout = (string) (self::$settings['request-timeout'] ?? '');
+        if ($timeout === '' || $timeout === '0') {
             return;
         }
         $body = (string) $request->getBody();
@@ -519,11 +521,7 @@ class Chronicle
             throw new SecurityViolation('Request timestamp is invalid. Please resend.', 408);
         }
 
-        $expires = $sent->add(
-            \DateInterval::createFromDateString(
-                (string) self::$settings['request-timeout']
-            )
-        );
+        $expires = $sent->add(\DateInterval::createFromDateString($timeout));
 
         if (new \DateTime('NOW') > $expires) {
             throw new SecurityViolation('Request timestamp is too old. Please resend.', 408);

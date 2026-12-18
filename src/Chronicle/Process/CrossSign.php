@@ -22,7 +22,7 @@ use Psr\Http\Message\ResponseInterface;
  *
  * @package ParagonIE\Chronicle\Process
  */
-class CrossSign
+final class CrossSign
 {
     /** @var string */
     protected $clientId;
@@ -164,7 +164,7 @@ class CrossSign
             return $this->now > $lastRun;
         }
 
-        throw new ConfigurationError('No valid policy configured');
+        throw new ConfigurationError('No valid policy configured for ' . $this->name);
     }
 
     /**
@@ -174,7 +174,8 @@ class CrossSign
      * Then, verify and decode the JSON response.
      * Finally, update the local metadata table.
      *
-     * @return bool
+     * @api
+     * @return bool Whether the peer signed an entry and the transaction committed.
      *
      * @throws InvalidMessageException
      * @throws GuzzleException

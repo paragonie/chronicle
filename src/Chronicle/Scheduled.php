@@ -16,26 +16,24 @@ use ParagonIE\Sapient\Exception\InvalidMessageException;
  *
  * @package ParagonIE\Chronicle
  */
-class Scheduled
+final class Scheduled
 {
-    /** @var array<string, string> */
+    /** @var array<string, mixed> */
     protected $settings;
 
     /**
      * Scheduled constructor.
-     * @param array<string, string> $settings
+     * @param array<string, mixed> $settings
      */
     public function __construct(array $settings = [])
     {
-        if (empty($settings)) {
-            $this->settings = Chronicle::getSettings();
-        }
-        $this->settings = $settings;
+        $this->settings = $settings ?: Chronicle::getSettings();
     }
 
     /**
      * Invoked by a CLI script, this runs all of the scheduled tasks.
      *
+     * @api
      * @return self
      *
      * @throws Exception\ChainAppendException

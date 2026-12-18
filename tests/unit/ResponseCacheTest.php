@@ -13,25 +13,20 @@ use Slim\Http\Response;
  */
 class ResponseCacheTest extends TestCase
 {
-    protected $cache;
-
-    public function setUp(): void
+    public function testCache(): void
     {
         if (!ResponseCache::isAvailable()) {
             $this->markTestSkipped('Memcached is not installed');
         }
-        $this->cache = new ResponseCache();
-    }
-
-    public function testCache()
-    {
+        $cache = new ResponseCache();
         $response = new Response(
             200,
             new Headers(['Content-Type' => 'text/plain; charset=UTF-8']),
             ResponseCache::fromString('test message')
         );
-        $this->cache->saveResponse('/test-response', $response);
-        $loaded = $this->cache->loadResponse('/test-response');
+        $cache->saveResponse('/test-response', $response);
+        $loaded = $cache->loadResponse('/test-response');
+        $this->assertNotNull($loaded);
         $this->assertEquals(
             $loaded->getStatusCode(),
             $response->getStatusCode()
@@ -46,21 +41,34 @@ class ResponseCacheTest extends TestCase
         );
     }
 
-    public function testSerialize()
+    public function testSerialize(): void
     {
         $response = new Response(
             200,
             new Headers(['Content-Type' => 'text/plain; charset=UTF-8']),
             ResponseCache::fromString('test message')
         );
-        $serialized = $this->cache->serializeResponse($response);
+        $serialized = ResponseCache::serializeResponse($response);
         $this->assertSame(
             '{"status":200,"headers":{"Content-Type":["text\/plain; charset=UTF-8"]},"body":"test message"}',
             $serialized
         );
-        $deserialized = $this->cache->deserializeResponse($serialized);
+        $deserialized = ResponseCache::deserializeResponse($serialized);
         $this->assertSame(200, $deserialized->getStatusCode());
         $this->assertSame(['text/plain; charset=UTF-8'], $deserialized->getHeader('Content-Type'));
         $this->assertSame('test message', $deserialized->getBody()->getContents());
+    }
+
+    public function testRejectsMalformedStatus(): void
+    {
+        $this->expectException(\UnexpectedValueException::class);
+        ResponseCache::deserializeResponse('{"status":[],"headers":{},"body":"test"}');
+    }
+
+    public function testSerializationReportsInvalidUtf8(): void
+    {
+        $response = new Response(200, new Headers(), ResponseCache::fromString("\xFF"));
+        $this->expectException(\JsonException::class);
+        ResponseCache::serializeResponse($response);
     }
 }

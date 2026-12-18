@@ -27,7 +27,7 @@ use Slim\Http\Request;
  * Class Publish
  * @package ParagonIE\Chronicle\Handlers
  */
-class Publish implements HandlerInterface
+final class Publish implements HandlerInterface
 {
     /**
      * The handler gets invoked by the router. This accepts a Request
@@ -48,6 +48,7 @@ class Publish implements HandlerInterface
      * @throws GuzzleException
      * @throws \SodiumException
      */
+    #[\Override]
     public function __invoke(
         RequestInterface $request,
         ResponseInterface $response,

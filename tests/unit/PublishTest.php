@@ -44,7 +44,6 @@ class PublishTest extends TestCase
     }
 
     /**
-     * @dataProvider messages
      * @throws Exception
      */
     #[DataProvider('messages')]

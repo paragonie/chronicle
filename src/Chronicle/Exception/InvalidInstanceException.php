@@ -6,7 +6,7 @@ namespace ParagonIE\Chronicle\Exception;
  * Class InvalidInstanceException
  * @package ParagonIE\Chronicle\Exception
  */
-class InvalidInstanceException extends BaseException
+final class InvalidInstanceException extends BaseException
 {
 
 }

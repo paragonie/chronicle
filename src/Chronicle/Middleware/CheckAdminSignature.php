@@ -10,7 +10,7 @@ use ParagonIE\Sapient\CryptographyKeys\SigningPublicKey;
  * Class CheckAdminSignature
  * @package ParagonIE\Chronicle\Middleware
  */
-class CheckAdminSignature extends CheckClientSignature
+final class CheckAdminSignature extends CheckClientSignature
 {
     const PROPERTIES_TO_SET = ['authenticated', 'administrator'];
 
@@ -22,6 +22,7 @@ class CheckAdminSignature extends CheckClientSignature
      *
      * @throws ClientNotFound
      */
+    #[\Override]
     public function getPublicKey(string $clientId): SigningPublicKey
     {
         return Chronicle::getClientsPublicKey($clientId, true);

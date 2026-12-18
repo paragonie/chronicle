@@ -57,11 +57,11 @@ $getopt->process();
 
 /** @var string $url */
 $url = $getopt->getOption('url');
-/** @var string $publicKey */
+/** @var string|null $publicKey */
 $publicKey = $getopt->getOption('publickey');
 /** @var string $clientId */
 $clientId = $getopt->getOption('clientid');
-/** @var string|null $pushAfter $pushAfter */
+/** @var string|null $pushAfter */
 $pushAfter = $getopt->getOption('push-after') ?? null;
 /** @var string|null $pushDays */
 $pushDays = $getopt->getOption('push-days') ?? null;
@@ -82,7 +82,7 @@ try {
         Chronicle::setTablePrefix($instances[$instance]);
     }
 } catch (InstanceNotFoundException $ex) {
-    echo $ex->getMessage(), PHP_EOL;
+    fwrite(STDERR, $ex->getMessage() . PHP_EOL);
     exit(1);
 }
 
@@ -90,10 +90,10 @@ try {
 $fields = [];
 /** @var array<string, int> $policy */
 $policy = [];
-if ($pushAfter) {
+if ($pushAfter !== null && $pushAfter !== '' && $pushAfter !== '0') {
     $policy['push-after'] = (int) $pushAfter;
 }
-if ($pushDays) {
+if ($pushDays !== null && $pushDays !== '' && $pushDays !== '0') {
     $policy['push-days'] = (int) $pushDays;
 }
 if (empty($policy)) {
@@ -115,7 +115,7 @@ if (is_string($publicKey)) {
             Base64UrlSafe::decode($publicKey)
         );
     } catch (\Throwable $ex) {
-        echo $ex->getMessage(), PHP_EOL;
+        fwrite(STDERR, $ex->getMessage() . PHP_EOL);
         exit(1);
     }
     $fields['publickey'] = $publicKey;
@@ -135,9 +135,9 @@ $response = json_decode(
 // If we were passed a public key, make sure it matches. Otherwise, TOFU.
 if (isset($fields['publickey'])) {
     if (!hash_equals($response['public-key'], $fields['publickey'])) {
-        echo 'ERROR: Server\'s public key does not match the one you provided!', PHP_EOL;
-        echo '- ' . $fields['publickey'] . PHP_EOL;
-        echo '+ ' . $response['public-key'] . PHP_EOL;
+        fwrite(STDERR, 'ERROR: Server\'s public key does not match the one you provided!' . PHP_EOL);
+        fwrite(STDERR, '- ' . $fields['publickey'] . PHP_EOL);
+        fwrite(STDERR, '+ ' . $response['public-key'] . PHP_EOL);
         exit(4);
     }
 } else {
@@ -147,7 +147,7 @@ if (isset($fields['publickey'])) {
             Base64UrlSafe::decode($response['public-key'])
         );
     } catch (\Throwable $ex) {
-        echo $ex->getMessage(), PHP_EOL;
+        fwrite(STDERR, $ex->getMessage() . PHP_EOL);
         exit(1);
     }
     /** @var string $accept */
@@ -176,7 +176,7 @@ if ($db->exists('SELECT * FROM ' . $table . ' WHERE name = ?', $name)) {
     $db->update($table, $fields, ['name' => $name]);
 } else {
     // Create a new cross-sign target
-    if (empty($url) || empty($publicKey)) {
+    if ($publicKey === null || $publicKey === '') {
         $db->rollBack();
         echo '--url and --publickey are mandatory for new cross-sign targets', PHP_EOL;
         exit(1);

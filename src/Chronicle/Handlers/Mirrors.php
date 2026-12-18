@@ -16,7 +16,7 @@ use Psr\Http\Message\{
  * Class Mirrors
  * @package ParagonIE\Chronicle\Handlers
  */
-class Mirrors implements HandlerInterface
+final class Mirrors implements HandlerInterface
 {
     /**
      * @param RequestInterface $request
@@ -26,6 +26,7 @@ class Mirrors implements HandlerInterface
      * @throws InvalidInstanceException
      * @throws FilesystemException
      */
+    #[\Override]
     public function __invoke(
         RequestInterface $request,
         ResponseInterface $response,
@@ -51,16 +52,12 @@ class Mirrors implements HandlerInterface
      */
     protected function getMirrors(): array
     {
-        $mirrors = Chronicle::getDatabase()->run(
+        return Chronicle::getDatabase()->run(
             "SELECT
                 url, publickey, comment
             FROM 
                  " . Chronicle::getTableName('mirrors') . "
             ORDER BY sortpriority ASC"
         );
-        if (!is_array($mirrors)) {
-            return [];
-        }
-        return $mirrors;
     }
 }

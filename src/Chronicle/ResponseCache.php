@@ -16,7 +16,7 @@ use Slim\Http\Stream;
  * Class ResponseCache
  * @package ParagonIE\Chronicle
  */
-class ResponseCache
+final class ResponseCache
 {
     /** @var string $cacheKey */
     private $cacheKey = '';
@@ -117,7 +117,11 @@ class ResponseCache
         if (!is_string($cached)) {
             return null;
         }
-        return $this->deserializeResponse($cached);
+        try {
+            return self::deserializeResponse($cached);
+        } catch (\JsonException | \UnexpectedValueException $ex) {
+            return null;
+        }
     }
 
     /**
@@ -133,7 +137,7 @@ class ResponseCache
         $key = $this->getCacheKey($uri);
         /** @var CacheItemInterface $item */
         $item = $this->memcached->getItem($key);
-        $item->set($this->serializeResponse($response));
+        $item->set(self::serializeResponse($response));
         $item->expiresAfter($this->lifetime);
         $this->memcached->save($item);
     }
@@ -142,19 +146,19 @@ class ResponseCache
      * @param string $serialized
      * @return Response
      */
-    public function deserializeResponse(string $serialized): Response
+    public static function deserializeResponse(string $serialized): Response
     {
-        /** @var array<string, string|array|int> $decoded */
-        $decoded = json_decode($serialized, true);
-        $status = (int) $decoded['status'];
-        $headers = (array) $decoded['headers'];
-        /** @var string $body */
-        $body = $decoded['body'];
+        $decoded = json_decode($serialized, true, 512, JSON_THROW_ON_ERROR);
+        if (!is_array($decoded) || !is_int($decoded['status'] ?? null)
+            || !is_array($decoded['headers'] ?? null) || !is_string($decoded['body'] ?? null)
+        ) {
+            throw new \UnexpectedValueException('Invalid cached response.');
+        }
 
         return new Response(
-            $status,
-            new Headers($headers),
-            self::fromString($body)
+            $decoded['status'],
+            new Headers($decoded['headers']),
+            self::fromString($decoded['body'])
         );
     }
 
@@ -181,12 +185,12 @@ class ResponseCache
      * @param ResponseInterface $response
      * @return string
      */
-    public function serializeResponse(ResponseInterface $response): string
+    public static function serializeResponse(ResponseInterface $response): string
     {
         return json_encode([
             'status' => $response->getStatusCode(),
             'headers' => $response->getHeaders(),
             'body' => $response->getBody()->getContents()
-        ]);
+        ], JSON_THROW_ON_ERROR);
     }
 }

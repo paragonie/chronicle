@@ -29,7 +29,7 @@ $settings = [];
 if (\is_readable($root . '/local/settings.json')) {
     $settingsFile = \file_get_contents($root . '/local/settings.json');
     if (\is_string($settingsFile)) {
-        /** @var array<string, string> $settings */
+        /** @var array{database?: array, instances: array<string, string>} $settings */
         $settings = \json_decode($settingsFile, true);
     }
 } else {
@@ -38,8 +38,8 @@ if (\is_readable($root . '/local/settings.json')) {
 }
 Chronicle::storeSettings($settings);
 
-if (empty($settings['database'])) {
-    echo "Please defined a database in local/settings.json. For example:\n\n";
+if (!isset($settings['database']['dsn'])) {
+    echo "Please define a database in local/settings.json. For example:\n\n";
     echo (string) \json_encode(
         [
             'database' => [
@@ -90,16 +90,18 @@ try {
         Chronicle::setTablePrefix($instances[$instance]);
     }
 } catch (InstanceNotFoundException $ex) {
-    echo $ex->getMessage(), PHP_EOL;
+    fwrite(STDERR, $ex->getMessage() . PHP_EOL);
     exit(1);
 }
 
 $scripts = [];
-foreach (\glob($root . '/sql/' . $db->getDriver() . '/*.sql') as $file) {
-    if (!empty($desiredFile)) {
-        if (strpos($file, $desiredFile) === false) {
-            continue;
-        }
+$files = \glob($root . '/sql/' . $db->getDriver() . '/*.sql');
+if ($files === false) {
+    throw new RuntimeException('Could not list the database schema files.');
+}
+foreach ($files as $file) {
+    if ($desiredFile !== null && $desiredFile !== '' && !str_contains($file, $desiredFile)) {
+        continue;
     }
     echo $file . PHP_EOL;
     /** @var string $contents */

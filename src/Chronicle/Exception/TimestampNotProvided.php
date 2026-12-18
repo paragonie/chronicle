@@ -6,7 +6,7 @@ namespace ParagonIE\Chronicle\Exception;
  * Class TimestampNotProvided
  * @package ParagonIE\Chronicle\Exception
  */
-class TimestampNotProvided extends HTTPException
+final class TimestampNotProvided extends HTTPException
 {
 
 }

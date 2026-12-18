@@ -18,7 +18,7 @@ use Psr\Http\Message\{
  * Class Lookup
  * @package ParagonIE\Chronicle\Handlers
  */
-class Lookup implements HandlerInterface
+final class Lookup implements HandlerInterface
 {
     use Pagination;
 
@@ -46,6 +46,7 @@ class Lookup implements HandlerInterface
      * @throws FilesystemException
      * @throws \Psr\Cache\InvalidArgumentException
      */
+    #[\Override]
     public function __invoke(
         RequestInterface $request,
         ResponseInterface $response,

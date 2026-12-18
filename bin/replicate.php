@@ -70,7 +70,7 @@ try {
         Chronicle::setTablePrefix($settings['instances'][$instance]);
     }
 } catch (InstanceNotFoundException $ex) {
-    echo $ex->getMessage(), PHP_EOL;
+    fwrite(STDERR, $ex->getMessage() . PHP_EOL);
     exit(1);
 }
 
@@ -94,9 +94,9 @@ $response = json_decode(
 
 // Make sure the server's public key matches.
 if (!hash_equals($response['public-key'], $publicKey)) {
-    echo 'ERROR: Server\'s public key does not match the one you provided!', PHP_EOL;
-    echo '- ' . $publicKey . PHP_EOL;
-    echo '+ ' . $response['public-key'] . PHP_EOL;
+    fwrite(STDERR, 'ERROR: Server\'s public key does not match the one you provided!' . PHP_EOL);
+    fwrite(STDERR, '- ' . $publicKey . PHP_EOL);
+    fwrite(STDERR, '+ ' . $response['public-key'] . PHP_EOL);
     exit(4);
 }
 
@@ -107,7 +107,7 @@ try {
         Base64UrlSafe::decode($publicKey)
     );
 } catch (\Throwable $ex) {
-    echo $ex->getMessage(), PHP_EOL;
+    fwrite(STDERR, $ex->getMessage() . PHP_EOL);
     exit(1);
 }
 

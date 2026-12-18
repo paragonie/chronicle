@@ -19,7 +19,7 @@ use Psr\Http\Message\{
  *
  * @package ParagonIE\Chronicle\Handlers
  */
-class Index implements HandlerInterface
+final class Index implements HandlerInterface
 {
     /**
      * The handler gets invoked by the router. This accepts a Request
@@ -33,6 +33,7 @@ class Index implements HandlerInterface
      * @throws \Exception
      * @throws FilesystemException
      */
+    #[\Override]
     public function __invoke(
         RequestInterface $request,
         ResponseInterface $response,
@@ -101,7 +102,7 @@ class Index implements HandlerInterface
                     'description' => 'Publish a new message to this Chronicle.',
                     'note' => 'Approved clients only.'
                 ];
-                if (!empty($dbQueryResult['isAdmin'])) {
+                if (filter_var($dbQueryResult['isAdmin'] ?? false, FILTER_VALIDATE_BOOL)) {
                     $allowed []= [
                         'uri' => '/chronicle/register',
                         'description' => 'Approve a new client.',

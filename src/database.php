@@ -21,16 +21,11 @@ $db = \ParagonIE\EasyDB\Factory::create(
     (array) ($settings['database']['options'] ?? [])
 );
 
-if (!empty($_GET['instance'])) {
-    if (\is_string($_GET['instance'])) {
-        /** @var string $instance */
-        $instance = $_GET['instance'];
-        if (Chronicle::isValidInstanceName($instance)) {
-            if (\array_key_exists($instance, $settings['instances'])) {
-                Chronicle::setTablePrefix($settings['instances'][$instance]);
-            }
-        }
-    }
+$instance = $_GET['instance'] ?? null;
+if (\is_string($instance) && $instance !== '' && Chronicle::isValidInstanceName($instance)
+    && \array_key_exists($instance, $settings['instances'])
+) {
+    Chronicle::setTablePrefix($settings['instances'][$instance]);
 }
 
 Chronicle::setDatabase($db);

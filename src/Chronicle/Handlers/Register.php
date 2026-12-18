@@ -25,7 +25,7 @@ use Slim\Http\Request;
  * Class Register
  * @package ParagonIE\Chronicle\Handlers
  */
-class Register implements HandlerInterface
+final class Register implements HandlerInterface
 {
     /**
      * The handler gets invoked by the router. This accepts a Request
@@ -45,6 +45,7 @@ class Register implements HandlerInterface
      * @throws TargetNotFound
      * @throws \SodiumException
      */
+    #[\Override]
     public function __invoke(
         RequestInterface $request,
         ResponseInterface $response,
@@ -91,7 +92,7 @@ class Register implements HandlerInterface
             return Chronicle::errorResponse($response, 'POST body empty or invalid', 406);
         }
         try {
-            if (empty($post['publickey'])) {
+            if (($post['publickey'] ?? '') === '') {
                 throw new SecurityViolation('Error: Public key expected');
             }
 
@@ -112,7 +113,7 @@ class Register implements HandlerInterface
         $now = (new \DateTime())->format(\DateTime::ATOM);
 
         $settings = Chronicle::getSettings();
-        if (!empty($settings['publish-new-clients'])) {
+        if ($settings['publish-new-clients'] ?? false) {
             $serverKey = Chronicle::getSigningKey();
             /** @var string $message */
             $message = \json_encode(
