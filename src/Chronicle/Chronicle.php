@@ -2,6 +2,7 @@
 declare(strict_types=1);
 namespace ParagonIE\Chronicle;
 
+use JsonException;
 use ParagonIE\Blakechain\Blakechain;
 use ParagonIE\Chronicle\Exception\{
     BaseException,
@@ -28,6 +29,8 @@ use Psr\Http\Message\{
     ResponseInterface
 };
 use Slim\Http\Response;
+use SodiumException;
+use Throwable;
 
 /**
  * Class Chronicle
@@ -177,16 +180,52 @@ final class Chronicle
     }
 
     /**
+     * @return array<string, string>
+     *
+     * @throws BaseException
+     * @throws FilesystemException
+     * @throws JsonException
+     * @throws SodiumException
+     */
+    public static function publishClientEvent(
+        string $action,
+        string $clientId,
+        string $publicKey,
+        string $now
+    ): array {
+        $serverKey = self::getSigningKey();
+        $message = \json_encode(
+            [
+                'server-action' => $action,
+                'now' => $now,
+                'clientid' => $clientId,
+                'publickey' => $publicKey
+            ],
+            JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR
+        );
+        $signature = Base64UrlSafe::encode(
+            \ParagonIE_Sodium_Compat::crypto_sign_detached($message, $serverKey->getString(true))
+        );
+        return self::extendBlakechain(
+            body: $message,
+            signature: $signature,
+            publicKey: $serverKey->getPublicKey()
+        );
+    }
+
+    /**
      * This extends the Blakechain with an arbitrary message, signature, and
-     * public key.
+     * public key. When a transaction is already open, the caller is responsible
+     * for committing it or rolling it back.
      *
      * @param string $body
      * @param string $signature
      * @param SigningPublickey $publicKey
      * @return array<string, string>
      *
-     * @throws BaseException
-     * @throws \SodiumException
+     * @throws ChainAppendException
+     * @throws InvalidInstanceException
+     * @throws SecurityViolation
      * @psalm-suppress MixedTypeCoercion
      */
     public static function extendBlakechain(
@@ -196,10 +235,41 @@ final class Chronicle
     ): array {
         $signatureBytes = Base64UrlSafe::decode($signature);
         $db = self::$easyDb;
+        // A client registration or revocation must commit together with its entry.
         if ($db->inTransaction()) {
-            $db->commit();
+            return self::appendToChain($body, $signatureBytes, $publicKey);
         }
+
         $db->beginTransaction();
+        try {
+            $result = self::appendToChain($body, $signatureBytes, $publicKey);
+            if (!$db->commit()) {
+                throw new ChainAppendException('Could not commit new hash to database');
+            }
+            return $result;
+        } catch (Throwable $ex) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            // A concurrent publish may have committed since the lookup.
+            if ($ex instanceof PDOException && self::hasSignature($signatureBytes)) {
+                throw new SecurityViolation('Signature already published.', 409);
+            }
+            throw $ex;
+        }
+    }
+
+    /**
+     * Append an entry within the caller's transaction.
+     *
+     * @return array<string, string>
+     */
+    private static function appendToChain(
+        string $body,
+        string $signatureBytes,
+        SigningPublicKey $publicKey
+    ): array {
+        $db = self::$easyDb;
         /** @var array<string, string> $lasthash */
         $lasthash = $db->row(
             'SELECT currhash, hashstate 
@@ -209,7 +279,6 @@ final class Chronicle
         );
 
         if (self::hasSignature($signatureBytes)) {
-            $db->rollBack();
             throw new SecurityViolation('Signature already published.', 409);
         }
 
@@ -251,20 +320,8 @@ final class Chronicle
         // Normalize data fields based on database type
         self::normalize($db->getDriver(), $fields);
 
-        // Insert new row into the database:
-        try {
-            $db->insert(self::getTableNameUnquoted('chain', true), $fields);
-        } catch (PDOException $ex) {
-            $db->rollBack();
-            // A concurrent publish may have committed since the lookup.
-            if (self::hasSignature($signatureBytes)) {
-                throw new SecurityViolation('Signature already published.', 409);
-            }
-            throw $ex;
-        }
-        if (!$db->commit()) {
-            $db->rollBack();
-            throw new ChainAppendException('Could not commit new hash to database');
+        if ($db->insert(self::getTableNameUnquoted('chain', true), $fields) !== 1) {
+            throw new ChainAppendException('Could not insert new hash into database');
         }
 
         // This data is returned to the publisher:

@@ -106,41 +106,21 @@ final class Register implements HandlerInterface
             );
         }
 
-        $result = [
-            'client-id' => $this->createClient($post)
-        ];
-
         $now = (new \DateTime())->format(\DateTime::ATOM);
-
-        $settings = Chronicle::getSettings();
-        if ($settings['publish-new-clients'] ?? false) {
-            $serverKey = Chronicle::getSigningKey();
-            /** @var string $message */
-            $message = \json_encode(
-                [
-                    'server-action' => 'New Client Registration',
-                    'now' => $now,
-                    'clientid' => $result['client-id'],
-                    'publickey' => $post['publickey']
-                ],
-                JSON_PRETTY_PRINT
-            );
-            if (!\is_string($message)) {
-                throw new \TypeError('Invalid messsage');
+        $result = Chronicle::getDatabase()->tryFlatTransaction(function () use ($post, $now): array {
+            $result = ['client-id' => $this->createClient($post)];
+            if (Chronicle::getSettings()['publish-new-clients'] ?? false) {
+                $result['publish'] = Chronicle::publishClientEvent(
+                    'New Client Registration',
+                    $result['client-id'],
+                    $post['publickey'],
+                    $now
+                );
             }
-            $signature = Base64UrlSafe::encode(
-                \ParagonIE_Sodium_Compat::crypto_sign_detached(
-                    $message,
-                    $serverKey->getString(true)
-                )
-            );
-            $result['publish'] = Chronicle::extendBlakechain(
-                $signature,
-                $message,
-                $serverKey->getPublicKey()
-            );
+            return $result;
+        });
 
-            // If we need to do a cross-sign, do it now:
+        if (isset($result['publish'])) {
             (new Scheduled())->doCrossSigns();
         }
 
@@ -186,8 +166,7 @@ final class Register implements HandlerInterface
             }
         } while ($db->exists($queryString, $clientId));
 
-        $db->beginTransaction();
-        $db->insert(
+        $inserted = $db->insert(
             Chronicle::getTableNameUnquoted('clients', true),
             [
                 'publicid' => $clientId,
@@ -198,11 +177,8 @@ final class Register implements HandlerInterface
                 'modified' => $now
             ]
         );
-        if (!$db->commit()) {
-            $db->rollBack();
-            /** @var array<int, string> $errorInfo */
-            $errorInfo = $db->errorInfo();
-            throw new \PDOException($errorInfo[0]);
+        if ($inserted !== 1) {
+            throw new \PDOException('Could not register client');
         }
         return $clientId;
     }
