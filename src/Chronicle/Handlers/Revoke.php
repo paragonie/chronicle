@@ -12,7 +12,7 @@ use ParagonIE\Chronicle\{
     HandlerInterface,
     Scheduled
 };
-use ParagonIE\ConstantTime\Base64UrlSafe;
+use ParagonIE\EasyDB\EasyDB;
 use ParagonIE\Sapient\Exception\InvalidMessageException;
 use Psr\Http\Message\{
     RequestInterface,
@@ -85,112 +85,69 @@ final class Revoke implements HandlerInterface
             return Chronicle::errorResponse($response, 'Error: Public key expected', 401);
         }
 
-        $db = Chronicle::getDatabase();
-        $db->beginTransaction();
-
-        /** @var bool $found */
-        $found = $db->exists(
-            'SELECT count(id) FROM ' . Chronicle::getTableName('clients') . ' WHERE publicid = ? AND publickey = ?',
-            $post['clientid'],
-            $post['publickey']
-        );
-        if (!$found) {
-            return Chronicle::errorResponse(
-                $response,
-                'Error: Client not found. It may have already been deleted.',
-                404
-            );
-        }
-        /** @var bool $isAdmin */
-        $isAdmin = $db->cell(
-            'SELECT isAdmin FROM ' . Chronicle::getTableName('clients') . ' WHERE publicid = ? AND publickey = ?',
-            $post['clientid'],
-            $post['publickey']
-        );
-        if ($isAdmin) {
-            return Chronicle::errorResponse(
-                $response,
-                'You cannot delete administrators from this API.',
-                403
-            );
-        }
-
-        $db->delete(
-            Chronicle::getTableName('clients', true),
-            [
-                'publicid' => $post['clientid'],
-                'publickey' => $post['publickey'],
-                'isAdmin' => false
-            ]
-        );
-        if ($db->commit()) {
-            // Confirm deletion:
-            $result = [
-                'deleted' => !$db->exists(
-                    'SELECT count(id) FROM ' .
-                    Chronicle::getTableName('clients') .
+        $now = (new \DateTime())->format(\DateTime::ATOM);
+        $result = Chronicle::getDatabase()->tryFlatTransaction(
+            static function (EasyDB $db) use ($post, $response, $now): array|ResponseInterface {
+                $client = (array) $db->row(
+                    'SELECT ' . $db->escapeIdentifier('isAdmin') . ' FROM ' . Chronicle::getTableName('clients') .
                     ' WHERE publicid = ? AND publickey = ?',
                     $post['clientid'],
                     $post['publickey']
-                )
-            ];
-
-            if (!$result['deleted']) {
-                $result['reason'] = 'Delete operation was unsuccessful due to unknown reasons.';
-            }
-            try {
-                $now = (new \DateTime())->format(\DateTime::ATOM);
-            } catch (\Exception $ex) {
-                return Chronicle::errorResponse($response, $ex->getMessage(), 500);
-            }
-
-            $settings = Chronicle::getSettings();
-            if ($settings['publish-revoked-clients'] ?? false) {
-                $serverKey = Chronicle::getSigningKey();
-                $message = \json_encode(
-                    [
-                        'server-action' => 'Client Access Revocation',
-                        'now' => $now,
-                        'clientid' => $post['clientid'],
-                        'publickey' => $post['publickey']
-                    ],
-                    JSON_PRETTY_PRINT
                 );
-                if (!\is_string($message)) {
-                    throw new \TypeError('Invalid messsage');
+                if ($client === []) {
+                    return Chronicle::errorResponse(
+                        $response,
+                        'Error: Client not found. It may have already been deleted.',
+                        404
+                    );
                 }
-                $signature = Base64UrlSafe::encode(
-                    \ParagonIE_Sodium_Compat::crypto_sign_detached(
-                        $message,
-                        $serverKey->getString(true)
-                    )
-                );
-                $result['revoke'] = Chronicle::extendBlakechain(
-                    $signature,
-                    $message,
-                    $serverKey->getPublicKey()
-                );
+                if ($client['isAdmin']) {
+                    return Chronicle::errorResponse(
+                        $response,
+                        'You cannot delete administrators from this API.',
+                        403
+                    );
+                }
 
-                // If we need to do a cross-sign, do it now:
-                (new Scheduled())->doCrossSigns();
+                $deleted = $db->delete(
+                    Chronicle::getTableName('clients', true),
+                    [
+                        'publicid' => $post['clientid'],
+                        'publickey' => $post['publickey'],
+                        'isAdmin' => false
+                    ]
+                );
+                if ($deleted === 0) {
+                    return [
+                        'deleted' => false,
+                        'reason' => 'Delete operation was unsuccessful due to unknown reasons.'
+                    ];
+                }
+
+                $result = ['deleted' => true];
+                if (Chronicle::getSettings()['publish-revoked-clients'] ?? false) {
+                    $result['revoke'] = Chronicle::publishClientEvent(
+                        'Client Access Revocation',
+                        $post['clientid'],
+                        $post['publickey'],
+                        $now
+                    );
+                }
+                return $result;
             }
-        } else {
-            /* PDO should have already thrown an exception. */
-            $db->rollBack();
-            /** @var array<int, string> $errorInfo */
-            $errorInfo = $db->errorInfo();
-            return Chronicle::errorResponse(
-                $response,
-                $errorInfo[0],
-                500
-            );
+        );
+        if ($result instanceof ResponseInterface) {
+            return $result;
+        }
+        if (isset($result['revoke'])) {
+            (new Scheduled())->doCrossSigns();
         }
 
         return Chronicle::getSapient()->createSignedJsonResponse(
             200,
             [
                 'version' => Chronicle::VERSION,
-                'datetime' => (new \DateTime())->format(\DateTime::ATOM),
+                'datetime' => $now,
                 'status' => 'OK',
                 'results' => $result
             ],
